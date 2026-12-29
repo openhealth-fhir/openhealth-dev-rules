@@ -2,11 +2,20 @@
 val boundaries = mapOf(
     "openhealth-core" to emptySet(),
     "openhealth-contracts" to emptySet(),
-    "openhealth-core-infrastructure-jdbc" to setOf("openhealth-core", "openhealth-contracts"),
+    "openhealth-infrastructure" to emptySet(),
+    "openhealth-api-ai" to setOf("openhealth-core"),
+    "openhealth-adapter-ai" to emptySet(),
+    "openhealth-infrastructure-cache" to setOf("openhealth-core"),
+    "openhealth-spring-security" to setOf("openhealth-core"),
+    "openhealth-infrastructure-jpa" to setOf("openhealth-infrastructure"),
+    "openhealth-infrastructure-s3" to setOf("openhealth-infrastructure"),
+    "openhealth-core-infrastructure-jdbc" to setOf("openhealth-infrastructure", "openhealth-core", "openhealth-contracts"),
     "openhealth-api-dicom" to setOf("openhealth-core"),
     "openhealth-api-fhir" to setOf("openhealth-core"),
     "openhealth-api-measurements" to setOf("openhealth-core"),
-    "openhealth-api" to setOf("openhealth-api-dicom", "openhealth-api-fhir", "openhealth-api-measurements", "openhealth-core", "openhealth-contracts", "openhealth-core-infrastructure-jdbc"),
+    "openhealth-api" to setOf("openhealth-api-ai", "openhealth-adapter-ai", "openhealth-infrastructure-cache",
+        "openhealth-infrastructure", "openhealth-infrastructure-jpa",
+        "openhealth-infrastructure-s3", "openhealth-spring-security", "openhealth-api-dicom", "openhealth-api-fhir", "openhealth-api-measurements", "openhealth-core", "openhealth-contracts", "openhealth-core-infrastructure-jdbc"),
 )
 
 val verifyArchitecture by tasks.registering {
@@ -23,6 +32,9 @@ val verifyArchitecture by tasks.registering {
             val lines = file.readLines().map { it.trim() }
             check("package $pkg" in lines) { "Package does not match ${file.name}" }
             val imports = lines.filter { it.startsWith("import ") }.map { it.removePrefix("import ") }
+            if (module != "openhealth-spring-security") {
+                check(imports.none { it.startsWith("org.springframework.security.") })
+            }
             when (module) {
                 "openhealth-core" -> {
                     check(pkg.startsWith("us.myong.openhealth.core.") &&
@@ -30,7 +42,7 @@ val verifyArchitecture by tasks.registering {
                     check(imports.all { name -> listOf("kotlin.", "java.", "us.myong.openhealth.core.",
                         "us.myong.openhealth.domain.").any { name.startsWith(it) } }) { "Outward dependency in ${file.name}" }
                 }
-                "openhealth-api", "openhealth-api-dicom", "openhealth-api-fhir", "openhealth-api-measurements" -> {
+                "openhealth-api", "openhealth-api-ai", "openhealth-api-dicom", "openhealth-api-fhir", "openhealth-api-measurements" -> {
                     if (module != "openhealth-api") {
                         check(pkg.startsWith("us.myong.openhealth.api." + module.removePrefix("openhealth-api-") + "."))
                     }
@@ -39,6 +51,12 @@ val verifyArchitecture by tasks.registering {
                         lines.none { ".append(" in it || ".change(" in it }) { "Write in ${file.name}" }
                 }
                 "openhealth-core-infrastructure-jdbc" -> check(pkg.endsWith(".infrastructure.jdbc"))
+                "openhealth-infrastructure-cache" -> check(pkg == "us.myong.openhealth.infrastructure.cache")
+                "openhealth-adapter-ai" -> check(pkg == "us.myong.openhealth.infrastructure.ai")
+                "openhealth-infrastructure" -> check(pkg == "us.myong.openhealth.infrastructure.storage")
+                "openhealth-infrastructure-jpa" -> check(pkg == "us.myong.openhealth.infrastructure.jpa")
+                "openhealth-infrastructure-s3" -> check(pkg == "us.myong.openhealth.infrastructure.storage.s3")
+                "openhealth-spring-security" -> check(pkg == "us.myong.openhealth.infrastructure.security")
                 else -> error("No handwritten Kotlin in contracts")
             }
         }

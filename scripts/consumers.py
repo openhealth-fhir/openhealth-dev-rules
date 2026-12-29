@@ -24,7 +24,10 @@ def main():
     server = "gradle/openhealth-server.gradle.kts"
     targets["openhealth-app-api"] = (server, server)
     errors = []
-    for name, (template, target) in targets.items():
+    entries = list(targets.items()) + [
+        ("openhealth-app-api", ("gradle/server.versions.toml", "gradle/libs.versions.toml"))
+    ]
+    for name, (template, target) in entries:
         project = args.workspace / name
         path = project / target
         if not project.is_dir() or path.is_symlink() or not path.resolve().is_relative_to(project.resolve()):

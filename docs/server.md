@@ -7,9 +7,16 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 
 | 참조 역할 | OpenHealth 적용 | 책임 |
 | --- | --- | --- |
-| auth-api | openhealth-api | 유일한 Boot 실행 모듈, MVC, 인증, 유스케이스와 조립 |
+| auth-api | openhealth-api | 유일한 Boot 실행 모듈, MVC, 유스케이스와 조립 |
 | auth-core | openhealth-core | 도메인 규칙과 저장소 포트. 공통 모델은 형제 openhealth-domain 사용 |
-| auth-core-infrastructure-jpa | openhealth-core-infrastructure-jdbc | 형제 openhealth-infrastructure-jdbc, EMR 암호화 이벤트 저장소와 트랜잭션 연결 |
+| auth-core-infrastructure-jpa | openhealth-infrastructure-jpa | emr_chart 읽기 전용 엔티티와 조회 구현 |
+| 명령 저장 | openhealth-core-infrastructure-jdbc | 형제 openhealth-infrastructure-jdbc, EMR 이벤트와 예약 제약, 트랜잭션 |
+| 공통 저장 | openhealth-infrastructure | 이벤트 암호화, 외부 저장소 포트, 파일 저장과 롤백 처리 |
+| S3 연동 | openhealth-infrastructure-s3 | S3 호환 SDK, 개체 조건부 생성·조회·롤백 삭제 |
+| 페이지 캐시 | openhealth-infrastructure-cache | Caffeine L1, 선택적 Redis L2 |
+| 인증 | openhealth-spring-security | HTTP 필터, gRPC 인증과 승인, 인증 주체 변환 |
+| AI 조회 | openhealth-api-ai | 환자별 작업·검토 상태의 읽기 전용 API |
+| AI 연계 | openhealth-adapter-ai | 기존 openhealth-infrastructure-ai의 저장소와 JDBC 모듈 조립 |
 | 임상 HTTP | openhealth-api-fhir | R4 리소스와 트랜잭션, 레거시 요약·통계·이력·코드 조회 |
 | 사용자 정의 측정 | openhealth-api-measurements | 회원별 측정 항목 관리와 값 기록·조회 |
 | 영상 연계 | openhealth-api-dicom | DICOMweb 조회·전송, 신뢰된 PACS용 WebClient |
@@ -19,13 +26,14 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 
 ## 의존 방향
 
-- api → api-fhir, api-measurements, api-dicom, core, core-infrastructure-jdbc, contracts
-- api-fhir, api-measurements, api-dicom → core. 각 기능 모듈은 다른 기능 모듈이나 실행 모듈을 참조하지 않는다. FHIR 파싱과 응답 변환은 openhealth-infrastructure-fhir-api를 사용한다.
-- core-infrastructure-jdbc → core, contracts
+- api는 모든 실행 구성 요소를 조립한다. 정확한 내부 의존 목록은 gradle/openhealth-server.gradle.kts에서 검증한다.
+- spring-security, infrastructure-cache → core. infrastructure-jpa, infrastructure-s3 → infrastructure. adapter-ai는 형제 AI 라이브러리만 연결한다.
+- api-fhir, api-measurements, api-dicom, api-ai → core. 각 기능 모듈은 다른 기능 모듈이나 실행 모듈을 참조하지 않는다. FHIR 파싱과 응답 변환은 openhealth-infrastructure-fhir-api를 사용한다.
+- core-infrastructure-jdbc → core, contracts, infrastructure
 - core → openhealth-domain. Spring, SQL, HTTP, gRPC, 생성 메시지 의존성을 금지한다.
 - contracts에는 생성 코드만 둔다. API와 JDBC 모듈은 같은 계약 아티팩트를 쓴다.
 - 공통 플러그인과 도구 체인은 루트에서 관리하고 실행 JAR은 API에서만 생성한다.
-- 기존 EMR의 패키지와 JSON 동작을 보존한다. 외부 소스 중 EventStore만 JDBC 모듈에서 컴파일하고 나머지는 API에서 컴파일한다. 원본과 복사본을 동시에 관리하지 않는다.
+- 기존 EMR의 패키지와 JSON 동작을 보존한다. 공유 EMR의 EventStore는 JDBC, EventPayload는 infrastructure, EmrSecurity는 spring-security에서만 컴파일한다. 나머지 EMR 소스는 API에서 컴파일한다. 원본과 복사본을 동시에 관리하지 않는다.
 
 ## 패키지와 유스케이스
 
@@ -39,7 +47,7 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 | api.<업무>.application.command | 쓰기 요청, 버전 비교, 중복 요청 처리, 이벤트 추가 |
 | api.<업무>.application.query | 읽기 전용 조회, 권한에 따른 결과 투영 및 페이지 처리 |
 | api.<업무>.application | 동일 업무의 명령과 조회에서 공유하는 투영과 변환 |
-| api.kernel.presentation.http | 공통 gRPC-Web 프레임 처리와 HTTP 보안 |
+| api.kernel.presentation.http | 공통 gRPC-Web 프레임 처리 |
 | api.kernel.application | 인증 주체, RPC 분류, 조회 커서, 트랜잭션 경계 |
 
 업무명은 body, imaging, followup, reception, personal, integration을 사용한다.
@@ -51,6 +59,14 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 
 기능별 패키지는 api.fhir, api.measurements, api.dicom으로 구분한다. 각 presentation.http는 전송 형식과 HTTP 오류를 처리하고 application은 권한과 업무 흐름을 조합한다. 리소스 버전 및 환자 귀속, 측정 정밀도 등 불변식은 core에 둔다.
 환자 등록 권한은 생성 요청 안에서만 유효하다. 조회는 발급자가 부여한 환자 범위를 사용한다. 측정 회원과 환자의 관계도 서명된 클레임에서 확인한다. PACS는 동일한 토큰 수신 대상으로 승인한 서버만 지정하고 별도로 환자별 권한을 검사해야 한다.
+
+## 인프라 경계
+
+Spring Security 타입은 spring-security 모듈에 둔다. 인가된 주체와 필요한 클레임만 ClinicalIdentity로 전달하고 업무별 환자 접근 검사는 해당 기능에서 수행한다. 인증 헤더는 별도로 승인한 PACS 전송에만 사용한다.
+DB 쓰기와 JPA 조회는 같은 데이터 소스와 트랜잭션을 사용한다. 앱에서 스키마를 생성하지 않는다. 암호화된 이벤트의 외부 저장은 명시적으로 활성화한다. 개체 이름에 환자나 사용자 식별자를 넣지 않는다. DB 롤백이 확정된 경우에만 이번 요청이 생성한 개체를 삭제한다.
+페이지 캐시는 임상 원문이나 인증 정보를 저장하지 않는다. 조회마다 접근 범위와 결과 지문을 다시 확인한다. AI 이력 조회는 별도 권한으로만 활성화하며 모델 호출이나 본문 공개를 허용하지 않는다.
+
+서버 버전 카탈로그 원본은 gradle/server.versions.toml이다. scripts/consumers.py로 서버의 gradle/libs.versions.toml 및 아키텍처 검사 파일과 일치하는지 확인한다. 기존 EMR과 공유하는 protobuf 및 Kotest 버전을 함께 검증한다.
 
 ## 변경 절차
 
