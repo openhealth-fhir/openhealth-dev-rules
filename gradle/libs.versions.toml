@@ -1,0 +1,18 @@
+# Managed by openhealth-dev-rules. Keep a local copy for independent builds.
+[versions]
+kotlin = "2.5.0"
+jdk = "25"
+ktlint = "15.0.1"
+kotest = "6.3.0"
+openhealth = "0.1.0-SNAPSHOT"
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
+
+[libraries]
+kotest-runner = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
+kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
+
+[bundles]
+kotest = ["kotest-runner", "kotest-assertions"]

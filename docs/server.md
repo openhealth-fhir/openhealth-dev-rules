@@ -1,0 +1,51 @@
+# OpenHealth 서버 모듈 및 패키지 규격
+
+## 기준과 적용 범위
+
+참조한 auth 저장소의 master 78fd6d14에서 settings, 모듈별 빌드, 아키텍처 문서, application 조회와 credential 저장소 구현을 확인했다.
+API가 실행과 조립을 담당하고, 업무별로 application과 presentation을 배치한다. 코어는 도메인과 저장소 계약을 소유하고 기술별 라이브러리는 계약을 구현한다. 조회는 읽기 전용 트랜잭션으로, 명령은 업무 단위 트랜잭션으로 구분한다.
+
+| 참조 역할 | OpenHealth 적용 | 책임 |
+| --- | --- | --- |
+| auth-api | openhealth-api | 유일한 Boot 실행 모듈, MVC, 인증, 유스케이스와 조립 |
+| auth-core | openhealth-core | 도메인 규칙과 저장소 포트. 공통 모델은 형제 openhealth-domain 사용 |
+| auth-core-infrastructure-jpa | openhealth-core-infrastructure-jdbc | 형제 openhealth-infrastructure-jdbc, EMR 암호화 이벤트 저장소와 트랜잭션 연결 |
+| auth-adapter | 별도 SDK 보류 | 기존 웹 클라이언트가 소비자 역할을 담당 |
+| auth-batch 및 외부 시스템별 모듈 | 실제 작업 추가 시 분리 | 빈 모듈이나 미사용 인프라 의존성을 추가하지 않음 |
+| 웹과 공유하는 전송 계약 | openhealth-contracts | 원본 clinic.proto, emr.proto에서 Java 메시지와 gRPC 스텁 생성 |
+
+## 의존 방향
+
+- api → core, core-infrastructure-jdbc, contracts
+- core-infrastructure-jdbc → core, contracts
+- core → openhealth-domain. Spring, SQL, HTTP, gRPC, 생성 메시지 의존성을 금지한다.
+- contracts에는 생성 코드만 둔다. API와 JDBC 모듈은 같은 계약 아티팩트를 쓴다.
+- 공통 플러그인과 도구 체인은 루트에서 관리하고 실행 JAR은 API에서만 생성한다.
+- 기존 EMR의 패키지와 JSON 동작을 보존한다. 외부 소스 중 EventStore만 JDBC 모듈에서 컴파일하고 나머지는 API에서 컴파일한다. 원본과 복사본을 동시에 관리하지 않는다.
+
+## 패키지와 유스케이스
+
+기준 패키지는 `us.myong.openhealth`이다. 최상위 계층을 나눈 다음 업무명을 둔다.
+
+| 경로 | 규칙 |
+| --- | --- |
+| core.<업무>.domain | 값 객체와 업무 상태 전이. 실패는 도메인 예외로 표현 |
+| core.kernel.infrastructure.repository | 공유 저장소 계약 및 불변 이벤트 |
+| core.kernel.infrastructure.jdbc | 포트 구현 및 DB 트랜잭션 조립 |
+| api.<업무>.application.command | 쓰기 요청, 버전 비교, 중복 요청 처리, 이벤트 추가 |
+| api.<업무>.application.query | 읽기 전용 조회, 권한에 따른 결과 투영 및 페이지 처리 |
+| api.<업무>.application | 동일 업무의 명령과 조회에서 공유하는 투영과 변환 |
+| api.kernel.presentation.http | 공통 gRPC-Web 프레임 처리와 HTTP 보안 |
+| api.kernel.application | 인증 주체, RPC 분류, 조회 커서, 트랜잭션 경계 |
+
+업무명은 body, imaging, followup, reception, personal, integration을 사용한다.
+하나의 gRPC-Web HTTP 어댑터가 요청을 받아 서비스와 메서드를 명시적으로 분기한다. 각 업무는 Command와 Query를 구분한다.
+기존 메시지 자체가 요청 및 결과 DTO 역할을 수행한다. 웹 전용 타입과 단위 변환은 API에서 끝낸다.
+쓰기 전 권한을 확인하고, 요청 식별자와 작성자 및 명령이 모두 동일한 재시도에만 저장 결과를 반환한다. 외부 연계는 승인된 입력만 ClinicalFeeds로 전달한다.
+
+## 변경 절차
+
+1. 계약 변경은 원본 protobuf와 웹 바인딩을 함께 검토한다. 기존 필드 번호와 경로를 유지한다.
+2. 업무 불변식과 포트를 코어에 배치하고 구체적인 저장소 의존성은 인프라에 둔다.
+3. 명령 또는 조회를 구현하고 명시적 라우팅 목록에 등록한다. 새 RPC를 기존 쓰기 분기의 기본값으로 처리하지 않는다.
+4. `./gradlew check bootJar`로 의존 규칙, 도메인 테스트, EMR 회귀 테스트, 웹 계약 전체 경로 및 실행 JAR을 검증한다.
