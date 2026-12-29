@@ -1,7 +1,7 @@
 # Kotlin 설계와 코드 작성 규칙
 
 적용 대상은 OpenHealth에서 직접 작성한 Kotlin 운영·테스트 코드다.
-[참조 사례](auth-reference.md)에서 가져온 패턴을 아래 기준으로 적용하고 [체크리스트](checklists.md)로 검토한다.
+아래 규칙에 따라 구현하고 [체크리스트](checklists.md)로 검토한다.
 
 ## 모듈과 패키지
 

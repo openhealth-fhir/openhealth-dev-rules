@@ -2,15 +2,14 @@
 
 ## 기준과 적용 범위
 
-[auth 구조 분석](auth-reference.md)은 참조한 구현과 예외를 설명한다. 이 문서는 OpenHealth 서버의 적용 기준이다.
 [계층과 명명](kotlin.md), [트랜잭션과 외부 통신](io.md), [Kotest 작성법](testing.md)을 함께 적용한다.
 API가 실행과 조립을 담당하고, 업무별로 application과 presentation을 배치한다. 코어는 도메인과 저장소 계약을 소유하고 기술별 라이브러리는 계약을 구현한다. 조회는 읽기 전용 트랜잭션으로, 명령은 업무 단위 트랜잭션으로 구분한다.
 
-| 참조 역할 | OpenHealth 적용 | 책임 |
+| 역할 | 서버 모듈 | 책임 |
 | --- | --- | --- |
-| auth-api | openhealth-api | 유일한 Boot 실행 모듈, MVC, 유스케이스와 조립 |
-| auth-core | openhealth-core | 도메인 규칙과 저장소 포트. 공통 모델은 형제 openhealth-domain 사용 |
-| auth-core-infrastructure-jpa | openhealth-infrastructure-jpa | emr_chart 읽기 전용 엔티티와 조회 구현 |
+| 실행 및 조립 | openhealth-api | 유일한 Boot 실행 모듈, MVC, 유스케이스와 조립 |
+| 도메인 | openhealth-core | 도메인 규칙과 저장소 포트. 공통 모델은 형제 openhealth-domain 사용 |
+| DB 조회 | openhealth-infrastructure-jpa | emr_chart 읽기 전용 엔티티와 조회 구현 |
 | 명령 저장 | openhealth-core-infrastructure-jdbc | 형제 openhealth-infrastructure-jdbc, EMR 이벤트와 예약 제약, 트랜잭션 |
 | 공통 저장 | openhealth-infrastructure | 이벤트 암호화, 외부 저장소 포트, 파일 저장과 롤백 처리 |
 | S3 연동 | openhealth-infrastructure-s3 | S3 호환 SDK, 개체 조건부 생성·조회·롤백 삭제 |
@@ -21,9 +20,14 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 | 임상 HTTP | openhealth-api-fhir | R4 리소스와 트랜잭션, 레거시 요약·통계·이력·코드 조회 |
 | 사용자 정의 측정 | openhealth-api-measurements | 회원별 측정 항목 관리와 값 기록·조회 |
 | 영상 연계 | openhealth-api-dicom | DICOMweb 조회·전송, 신뢰된 PACS용 WebClient |
-| auth-adapter | 별도 SDK 보류 | 기존 웹 클라이언트가 소비자 역할을 담당 |
-| auth-batch 및 외부 시스템별 모듈 | 실제 작업 추가 시 분리 | 빈 모듈이나 미사용 인프라 의존성을 추가하지 않음 |
+| API 공통 | openhealth-api-kernel | 인증 주체, 페이지 처리, 이력 조회 도우미 |
+| 업무 API | openhealth-api-records, openhealth-api-imaging, openhealth-api-care, openhealth-api-personal | 기록·영상·진료·개인 업무별 명령과 조회 |
+| 이벤트 저장 | openhealth-infrastructure-events | 이벤트 기록과 아웃박스 관리 |
+| 메시지 전달 | openhealth-infrastructure-kafka, openhealth-infrastructure-redis, openhealth-infrastructure-pgmq | 전송 경로별 발행·수신과 재처리 |
+| 조회 투영 | openhealth-infrastructure-mongodb | 암호화된 이벤트의 조회용 투영 |
 | 웹과 공유하는 전송 계약 | openhealth-contracts | 원본 clinic.proto, emr.proto에서 Java 메시지와 gRPC 스텁 생성 |
+
+독립적인 실행·저장·연동 책임이 생길 때 모듈을 분리한다. 빈 모듈이나 사용하지 않는 인프라 의존성은 추가하지 않는다.
 
 ## 의존 방향
 

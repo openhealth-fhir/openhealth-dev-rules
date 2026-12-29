@@ -1,8 +1,7 @@
 # 서버 모듈과 패키지 구조도
 
 파일을 추가할 때는 **소스 경로 → 컴파일하는 모듈 → 허용된 직접 의존성** 순으로 확인한다.
-아래는 `openhealth-app-api`의 구조다. [auth 원본 구조](auth-reference.md)와
-[공유 라이브러리 규격](consumers.md)은 별도로 관리한다.
+이 문서는 `openhealth-app-api`를 다룬다. 공유 모듈은 [라이브러리 규격](consumers.md)을 따른다.
 
 ## 모듈 의존 관계
 
@@ -85,7 +84,7 @@ flowchart LR
     Rules --> Kernel["api-kernel"]
     Payload --> Storage["infrastructure"]
     Store --> JDBC["core-infrastructure-jdbc"]
-    Security --> Auth["spring-security"]
+    Security --> SpringSecurity["spring-security"]
     Others --> API
 ```
 
