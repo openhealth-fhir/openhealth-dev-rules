@@ -2,6 +2,9 @@
 
 ## Kotlin
 
+[설계·명명·파일 규칙](kotlin.md)을 따르고 운영 코드와 테스트를 함께 검토한다.
+신규·변경 Kotlin 테스트는 항상 [Kotest](testing.md)로 작성한다. JUnit Platform은 JVM 실행 기반으로 사용한다.
+
 - `openhealth-domain`의 공개 패키지는 `us.myong.openhealth.domain`이다. model, service, port, error만 둔다. 모델은 외부 프레임워크 및 서비스에 의존하지 않는다. 여러 앱이 공유하는 타입에는 업무별 패키지를 추가하지 않는다.
 - `openhealth-infrastructure-*`는 기술 또는 공급자별 구현을 제공한다. 외부 입출력과 형식 변환은 이 계층의 책임이다. 애플리케이션과 EMR 구현을 역참조하지 않는다. 이미 사용 중인 공개 타입의 패키지, 직렬화 값과 서비스 식별자는 유지한다.
 - `openhealth-infrastructure`는 어댑터 조립과 통합 검증을 담당한다. 별도로 배포하는 어댑터를 자동으로 런타임 의존성에 추가하지 않는다. `repositories.lock`에는 소비자가 받을 수 있는 커밋만 기록한다.

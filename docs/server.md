@@ -2,7 +2,8 @@
 
 ## 기준과 적용 범위
 
-참조한 auth 저장소의 master 78fd6d14에서 settings, 모듈별 빌드, 아키텍처 문서, application 조회와 credential 저장소 구현을 확인했다.
+[auth 구조 분석](auth-reference.md)은 참조한 구현과 예외를 설명한다. 이 문서는 OpenHealth 서버의 적용 기준이다.
+[계층과 명명](kotlin.md), [트랜잭션과 외부 통신](io.md), [Kotest 작성법](testing.md)을 함께 적용한다.
 API가 실행과 조립을 담당하고, 업무별로 application과 presentation을 배치한다. 코어는 도메인과 저장소 계약을 소유하고 기술별 라이브러리는 계약을 구현한다. 조회는 읽기 전용 트랜잭션으로, 명령은 업무 단위 트랜잭션으로 구분한다.
 
 | 참조 역할 | OpenHealth 적용 | 책임 |
@@ -26,7 +27,8 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 
 ## 의존 방향
 
-- api는 모든 실행 구성 요소를 조립한다. 정확한 내부 의존 목록은 gradle/openhealth-server.gradle.kts에서 검증한다.
+- api는 실행 구성 요소를 조립한다. [서버 검사 파일](../gradle/openhealth-server.gradle.kts)의 `boundaries`가 모듈별 직접 의존 목록이다.
+- api-kernel은 core와 contracts에 의존한다. api-records, api-imaging, api-care, api-personal은 core, contracts, api-kernel에 의존한다. 업무 모듈끼리 직접 참조하지 않는다.
 - spring-security, infrastructure-cache → core. infrastructure-jpa, infrastructure-s3 → infrastructure. adapter-ai는 형제 AI 라이브러리만 연결한다.
 - api-fhir, api-measurements, api-dicom, api-ai → core. 각 기능 모듈은 다른 기능 모듈이나 실행 모듈을 참조하지 않는다. FHIR 파싱과 응답 변환은 openhealth-infrastructure-fhir-api를 사용한다.
 - core-infrastructure-jdbc → core, contracts, infrastructure
@@ -73,7 +75,8 @@ DB 쓰기와 JPA 조회는 같은 데이터 소스와 트랜잭션을 사용한�
 1. 계약 변경은 원본 protobuf와 웹 바인딩을 함께 검토한다. 기존 필드 번호와 경로를 유지한다.
 2. 업무 불변식과 포트를 코어에 배치하고 구체적인 저장소 의존성은 인프라에 둔다.
 3. 명령 또는 조회를 구현하고 명시적 라우팅 목록에 등록한다. 새 RPC를 기존 쓰기 분기의 기본값으로 처리하지 않는다.
-4. `./gradlew check bootJar`로 의존 규칙, 도메인 테스트, EMR 회귀 테스트, 웹 계약 전체 경로 및 실행 JAR을 검증한다.
+4. Kotlin 테스트는 항상 Kotest로 작성한다. [체크리스트](checklists.md)로 파일별 선언과 실패 경로를 검토한다.
+5. `./gradlew check bootJar`로 의존 규칙, 도메인 테스트, EMR 회귀 테스트, 웹 계약 전체 경로 및 실행 JAR을 검증한다.
 
 ## 업무 경계와 분산 트랜잭션
 
