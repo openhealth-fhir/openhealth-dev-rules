@@ -60,3 +60,16 @@ dependencies {
         result = migrate(original)
         self.assertEqual(result, migrate(result))
         self.assertIn("libs.bundles.kotest", result)
+
+    def test_kmp_child_keeps_coordinates_and_avoids_long_chain(self):
+        source = 'kotlin {\n    jvmToolchain(25)\n    api("io.ktor:ktor-client-core:3.6.3")\n}'
+        result = migrate(source, child=True)
+        self.assertEqual(result, migrate(result, child=True))
+        self.assertIn("group = rootProject.group", result)
+        self.assertIn("version = rootProject.version", result)
+        self.assertIn("api(libs.ktorClientCore)", result)
+        self.assertNotIn(".get().toInt()", result)
+
+    def test_same_artifact_different_major_versions_are_distinct(self):
+        source = 'api("org.hibernate.orm:hibernate-core:6.6.53.Final")\napi("org.hibernate.orm:hibernate-core:7.4.18.Final")'
+        self.assertEqual(migrate(source, child=True), "api(libs.hibernateCore6)\napi(libs.hibernateCore7)")

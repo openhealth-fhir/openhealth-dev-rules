@@ -10,12 +10,36 @@ FILES = ("gradle/libs.versions.toml", "gradle/openhealth-library.gradle.kts")
 APPLY = 'apply(from = "gradle/openhealth-library.gradle.kts")'
 
 
+# Only replace coordinates for which the catalog pins the exact same version.
+# Keep the script usable on Python 3.10 without installing a TOML parser.
+def dependencies():
+    catalog = (ROOT / FILES[0]).read_text()
+    versions = dict(re.findall(r'^([\w-]+) = "([^"]+)"$', catalog, re.M))
+    entries = re.findall(
+        r'^([\w-]+) = \{ module = "([^"]+)", version.ref = "([^"]+)" \}$', catalog, re.M)
+    return {f'"{module}:{versions[key]}"': "libs." + alias.replace("-", ".")
+            for alias, module, key in entries}
+
+
+COORDINATES = dependencies()
+OPTIONAL = {"openhealth-infrastructure-ddocdoc", "openhealth-infrastructure-goodoc"}
+
+
 def migrate(source, child=False):
     text = source.replace("jvmToolchain(25)", "jvmToolchain(libs.versions.jdk.get().toInt())")
+    text = text.replace("jvmToolchain(libs.versions.jdk.get().toInt())",
+                        "val jdkVersion = libs.versions.jdk.get()\n    jvmToolchain(jdkVersion.toInt())")
+    text = text.replace('toolVersion = "0.8.16"', 'toolVersion = libs.versions.jacoco.get()')
+    if 'val springVersion = "6.2.19"' in text:
+        text = text.replace('val springVersion = "6.2.19"\n\n', '').replace(':$springVersion"', ':6.2.19"')
     text = text.replace('testImplementation("io.kotest:kotest-runner-junit5:6.3.0")\n'
                         '    testImplementation("io.kotest:kotest-assertions-core:6.3.0")',
                         'testImplementation(libs.bundles.kotest)')
+    for coordinate, accessor in COORDINATES.items():
+        text = text.replace(coordinate, accessor)
     if child:
+        if 'group = ' not in text:
+            text = text.replace('kotlin {', 'group = rootProject.group\nversion = rootProject.version\n\nkotlin {', 1)
         return text.replace('group = "us.myong.openhealth"\nversion = "0.1.0-SNAPSHOT"',
                             'group = rootProject.group\nversion = rootProject.version')
     text = text.replace('version "2.5.0"', 'version libs.versions.kotlin.get()')
@@ -36,13 +60,16 @@ def expected(project):
     if not (project / "settings.gradle.kts").is_file():
         raise ValueError("missing checkout")
     for name in FILES:
-        yield project / name, (ROOT / name).read_text()
+        content = (ROOT / name).read_text()
+        if project.name == "openhealth-domain-code" and name.endswith(".gradle.kts"):
+            content = content.replace('project.name == "openhealth-domain"', 'project.name == "openhealth-domain-code"')
+            content = content.replace('"us.myong.openhealth.domain"', '"us.myong.openhealth.domain.code"')
+        yield project / name, content
     build = project / "build.gradle.kts"
     yield build, migrate(build.read_text())
-    children = {"openhealth-domain": "adapter-jpa", "openhealth-infrastructure-hira": "client",
-                "openhealth-infrastructure-redconnect": "cli"}
-    if project.name in children:
-        child = project / children[project.name] / "build.gradle.kts"
+    for child in sorted(project.glob("*/build.gradle.kts")):
+        if child.parent.name not in {"adapter-jpa", "cli", "client"}:
+            continue
         yield child, migrate(child.read_text(), child=True)
 
 
@@ -52,10 +79,10 @@ def main():
     parser.add_argument("--workspace", type=Path, default=ROOT.parent)
     parser.add_argument("names", nargs="*")
     args = parser.parse_args()
-    names = args.names or NAMES
+    names = args.names or NAMES + sorted(n for n in OPTIONAL if (args.workspace / n).is_dir())
     updates = []
     for name in names:
-        if name not in NAMES:
+        if name not in NAMES and name not in OPTIONAL:
             parser.error("unregistered project " + name)
         project = args.workspace / name
         for path, content in expected(project):

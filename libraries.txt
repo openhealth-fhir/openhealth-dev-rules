@@ -1,9 +1,11 @@
 openhealth-domain
+openhealth-domain-code
 openhealth-infrastructure
 openhealth-infrastructure-ai
 openhealth-infrastructure-apple-health
 openhealth-infrastructure-clinical
 openhealth-infrastructure-contracts
+openhealth-infrastructure-db-code
 openhealth-infrastructure-ehealth
 openhealth-infrastructure-elasticsearch
 openhealth-infrastructure-fhir-api
@@ -21,6 +23,7 @@ openhealth-infrastructure-jdbc
 openhealth-infrastructure-medicheck
 openhealth-infrastructure-myhealthway
 openhealth-infrastructure-nhis
+openhealth-infrastructure-ocr
 openhealth-infrastructure-oura
 openhealth-infrastructure-patient
 openhealth-infrastructure-payinfo
