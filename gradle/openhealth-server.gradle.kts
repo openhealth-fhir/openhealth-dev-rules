@@ -15,6 +15,7 @@ val boundaries = mapOf(
     "openhealth-api-measurements" to setOf("openhealth-core"),
     "openhealth-infrastructure-events" to setOf("openhealth-infrastructure", "openhealth-contracts"),
     "openhealth-infrastructure-kafka" to setOf("openhealth-infrastructure-events"),
+    "openhealth-infrastructure-redis" to setOf("openhealth-infrastructure-events"),
     "openhealth-infrastructure-pgmq" to setOf("openhealth-infrastructure-events"),
     "openhealth-infrastructure-mongodb" to setOf("openhealth-infrastructure-events", "openhealth-infrastructure"),
     "openhealth-api-kernel" to setOf("openhealth-core", "openhealth-contracts"),
@@ -23,7 +24,7 @@ val boundaries = mapOf(
     "openhealth-api-care" to setOf("openhealth-core", "openhealth-contracts", "openhealth-api-kernel"),
     "openhealth-api-personal" to setOf("openhealth-core", "openhealth-contracts", "openhealth-api-kernel"),
     "openhealth-api" to setOf("openhealth-api-kernel", "openhealth-api-records", "openhealth-api-imaging", "openhealth-api-care", "openhealth-api-personal",
-        "openhealth-infrastructure-events", "openhealth-infrastructure-kafka", "openhealth-infrastructure-pgmq", "openhealth-infrastructure-mongodb",
+        "openhealth-infrastructure-events", "openhealth-infrastructure-kafka", "openhealth-infrastructure-pgmq", "openhealth-infrastructure-redis", "openhealth-infrastructure-mongodb",
         "openhealth-api-ai", "openhealth-adapter-ai", "openhealth-infrastructure-cache",
         "openhealth-infrastructure", "openhealth-infrastructure-jpa",
         "openhealth-infrastructure-s3", "openhealth-spring-security", "openhealth-api-dicom", "openhealth-api-fhir", "openhealth-api-measurements", "openhealth-core", "openhealth-contracts", "openhealth-core-infrastructure-jdbc"),
@@ -71,6 +72,7 @@ val verifyArchitecture by tasks.registering {
                 "openhealth-spring-security" -> check(pkg == "us.myong.openhealth.infrastructure.security")
                 "openhealth-infrastructure-events" -> check(pkg == "us.myong.openhealth.infrastructure.events")
                 "openhealth-infrastructure-kafka" -> check(pkg == "us.myong.openhealth.infrastructure.kafka")
+                "openhealth-infrastructure-redis" -> check(pkg == "us.myong.openhealth.infrastructure.redis")
                 "openhealth-infrastructure-pgmq" -> check(pkg == "us.myong.openhealth.infrastructure.pgmq")
                 "openhealth-infrastructure-mongodb" -> check(pkg == "us.myong.openhealth.infrastructure.mongodb")
                 else -> error("No handwritten Kotlin in contracts")

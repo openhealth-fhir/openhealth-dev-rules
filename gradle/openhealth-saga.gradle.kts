@@ -28,7 +28,7 @@ val verifyArchitecture by tasks.registering {
                 }
                 "infrastructure.security" -> forbid("$root.application", "$root.presentation", "org.springframework.jdbc")
                 "infrastructure.jdbc" -> forbid("$root.presentation", "$root.application.command", "org.springframework.kafka")
-                "infrastructure.kafka" -> forbid("$root.presentation", "org.springframework.jdbc")
+                "infrastructure.redis", "infrastructure.kafka" -> forbid("$root.presentation", "org.springframework.jdbc")
                 "presentation" -> forbid("$root.infrastructure", "$root.application.port", "org.springframework.jdbc")
                 else -> error("Unknown saga layer $layer")
             }
