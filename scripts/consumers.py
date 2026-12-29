@@ -25,7 +25,9 @@ def main():
     targets["openhealth-app-api"] = (server, server)
     errors = []
     entries = list(targets.items()) + [
-        ("openhealth-app-api", ("gradle/server.versions.toml", "gradle/libs.versions.toml"))
+        ("openhealth-app-api", ("gradle/server.versions.toml", "gradle/libs.versions.toml")),
+        ("openhealth-app-saga-api", ("gradle/openhealth-saga.gradle.kts", "gradle/openhealth-saga.gradle.kts")),
+        ("openhealth-app-saga-api", ("gradle/server.versions.toml", "gradle/libs.versions.toml"))
     ]
     for name, (template, target) in entries:
         project = args.workspace / name

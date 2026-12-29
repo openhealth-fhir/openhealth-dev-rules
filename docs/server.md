@@ -74,3 +74,14 @@ DB 쓰기와 JPA 조회는 같은 데이터 소스와 트랜잭션을 사용한�
 2. 업무 불변식과 포트를 코어에 배치하고 구체적인 저장소 의존성은 인프라에 둔다.
 3. 명령 또는 조회를 구현하고 명시적 라우팅 목록에 등록한다. 새 RPC를 기존 쓰기 분기의 기본값으로 처리하지 않는다.
 4. `./gradlew check bootJar`로 의존 규칙, 도메인 테스트, EMR 회귀 테스트, 웹 계약 전체 경로 및 실행 JAR을 검증한다.
+
+## 업무 경계와 분산 트랜잭션
+
+공통 실행 파일에서 openhealth.service로 역할을 고른다. records는 FHIR·측정·기존 EMR·신체 구성, imaging은 영상·판독·DICOM, care는 접수·추적 관리, personal은 환자 서비스를 담당한다. worker는 임상 HTTP 요청을 받지 않는다. 각 역할은 별도 프로세스로 배치할 수 있다. 기존 Kotlin 소스 경로는 유지하되 해당 업무 모듈 한 곳에서만 컴파일한다. openhealth-api-kernel에는 공통 인증 주체와 페이지 처리, 이벤트 이력 도우미를 둔다.
+
+- infrastructure-events는 이벤트 기록과 같은 DB 트랜잭션에서 아웃박스를 생성한다. 같은 스트림에서는 앞 버전의 Kafka 확인을 먼저 받는다. 소비자는 구독 그룹과 이벤트 ID로 중복을 차단한다.
+- infrastructure-kafka와 infrastructure-pgmq는 openhealth-grpc의 events.proto와 saga.proto를 함께 사용한다. Kafka 값은 바이너리, pgmq는 같은 바이트를 base64로 감싼 JSON이다. 환자 정보와 임상 본문은 메시지에 싣지 않는다.
+- infrastructure-mongodb는 암호문을 투영한다. 쓰기 전 검증은 PostgreSQL을 읽고, 조회 시 누락되거나 지연된 투영은 원본 조회로 전환한다. 기존 자료는 명시적 재구축으로 채운다.
+- openhealth-app-saga-api는 별도 서버다. 명령은 스트림 헤더 잠금 후 이벤트를 재생하고 조회는 읽기 전용 포트에서 상태와 이력을 반환한다. Kafka 트랜잭션은 응답과 오프셋을 묶는다. DB 커밋과 Kafka 발행 사이의 재전송은 참여자별 단계 기록으로 처리한다.
+- 보상은 역순으로 수행한다. 처리 결과를 모르는 단계도 보상하고 이후 도착한 원래 명령의 재실행을 막는다. 보상 실패는 REVIEW로 남기며 담당자가 확인한 후 재시도한다. 업무별 보상 명령이 없는 임상 작업을 임의로 되돌리지 않는다.
+- 서버 공통 카탈로그와 gradle/openhealth-saga.gradle.kts는 scripts/consumers.py로 대조한다. 사가 검증에는 다단계 정상·실패, 동시성, 동일 요청 재전송, DB 롤백, 보상 순서, 재생 후 조회 일치 여부를 포함한다.
