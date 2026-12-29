@@ -27,6 +27,8 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 
 ## 의존 방향
 
+[서버 구조도](structure.md)에서 모듈 사이의 직접 의존과 파일별 컴파일 소유권을 구분해 확인한다.
+
 - api는 실행 구성 요소를 조립한다. [서버 검사 파일](../gradle/openhealth-server.gradle.kts)의 `boundaries`가 모듈별 직접 의존 목록이다.
 - api-kernel은 core와 contracts에 의존한다. api-records, api-imaging, api-care, api-personal은 core, contracts, api-kernel에 의존한다. 업무 모듈끼리 직접 참조하지 않는다.
 - spring-security, infrastructure-cache → core. infrastructure-jpa, infrastructure-s3 → infrastructure. adapter-ai는 형제 AI 라이브러리만 연결한다.
@@ -35,7 +37,7 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 - core → openhealth-domain. Spring, SQL, HTTP, gRPC, 생성 메시지 의존성을 금지한다.
 - contracts에는 생성 코드만 둔다. API와 JDBC 모듈은 같은 계약 아티팩트를 쓴다.
 - 공통 플러그인과 도구 체인은 루트에서 관리하고 실행 JAR은 API에서만 생성한다.
-- 기존 EMR의 패키지와 JSON 동작을 보존한다. 공유 EMR의 EventStore는 JDBC, EventPayload는 infrastructure, EmrSecurity는 spring-security에서만 컴파일한다. 나머지 EMR 소스는 API에서 컴파일한다. 원본과 복사본을 동시에 관리하지 않는다.
+- 기존 EMR의 패키지와 JSON 동작을 보존한다. 공유 EMR의 ClinicalRules는 api-kernel, EventStore는 core-infrastructure-jdbc, EventPayload와 EventSink는 infrastructure, EmrSecurity는 spring-security에서만 컴파일한다. 나머지 EMR 소스는 API에서 컴파일한다. 원본과 복사본을 동시에 관리하지 않는다.
 
 ## 패키지와 유스케이스
 
@@ -52,7 +54,7 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 | api.kernel.presentation.http | 공통 gRPC-Web 프레임 처리 |
 | api.kernel.application | 인증 주체, RPC 분류, 조회 커서, 트랜잭션 경계 |
 
-업무명은 body, imaging, followup, reception, personal, integration을 사용한다.
+기존 API 업무 경로에는 body, imaging, followup, reception, personal, integration이 있다. records와 care는 업무 모듈의 공통 동작을 담는다.
 하나의 gRPC-Web HTTP 어댑터가 요청을 받아 서비스와 메서드를 명시적으로 분기한다. 각 업무는 Command와 Query를 구분한다.
 기존 메시지 자체가 요청 및 결과 DTO 역할을 수행한다. 웹 전용 타입과 단위 변환은 API에서 끝낸다.
 쓰기 전 권한을 확인하고, 요청 식별자와 작성자 및 명령이 모두 동일한 재시도에만 저장 결과를 반환한다. 외부 연계는 승인된 입력만 ClinicalFeeds로 전달한다.

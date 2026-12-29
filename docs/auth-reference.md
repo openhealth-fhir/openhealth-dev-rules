@@ -41,6 +41,50 @@ core에 대한 직접 프로젝트 의존성이 없다. `idus-user`는 등록돼
 | adapter | API 소비자가 사용하는 인터페이스, WebClient 구현과 자동 설정 | 소비자 SDK와 서버가 호출하는 공급자 어댑터를 구분한다. |
 | batch | 별도 실행 진입점과 만료 정리 작업 | 독립 실행이 필요할 때만 작업 모듈을 추가한다. |
 
+## 패키지와 모듈의 대응
+
+아래 트리는 각 모듈의 `src/main/kotlin/com/idus/auth` 아래에서 확인한 대표 경로다.
+중괄호는 같은 위치의 형제 패키지를 뜻한다. 모듈 이름과 패키지는 일대일로 대응하지 않는다.
+
+```text
+auth-api
+└── api/credential
+    ├── presentation/http/{request,response}
+    └── application
+        ├── command/result
+        └── query/result
+auth-core
+└── core/credential
+    ├── domain
+    └── infrastructure/{exception,external,repository,service,validator}
+auth-core-infrastructure-jpa
+└── core/credential/infrastructure/jpa
+auth-core-infrastructure-artist
+└── core/credential/infrastructure/external
+auth-core-infrastructure-idus-admin
+└── core/credential/infrastructure/external/{google,ldap}
+auth-core-infrastructure-idus-user
+└── core/credential/infrastructure
+auth-core-infrastructure-korea-pass
+└── core/identification/{application/config,domain,infrastructure}
+auth-core-infrastructure-kafka
+└── core/kernel/application/{config/kafka,event/kafka}
+auth-core-infrastructure-redis
+└── core/kernel/application/config/{lock,redis}
+auth-adapter
+└── adapter/{auth,authenticate,authorize,config,credential,identification,occupation}
+auth-batch
+└── batch/token/cleaner
+```
+
+예를 들어 `core.credential.infrastructure.external`에는 core, artist, idus-admin 모듈의 소스가 함께 있다.
+반대로 `core.identification.domain` 패키지에도 공급자 모듈 소유의 타입이 있다.
+패키지명만 보고 도메인 순수성이나 컴파일 소유권을 판단할 수 없다.
+
+운영 Kotlin 파일 501개와 비어 있지 않은 테스트 파일 89개에서 선언한 패키지가 디렉터리와 일치했다.
+`settings.gradle.kts`의 모듈 11개와 빌드 파일의 직접 프로젝트 의존 14개를 위 그림과 대조했다.
+OpenHealth에 적용할 때는 [서버 구조도](structure.md)에서 해당 모듈의 실제 소스 집합을 확인한다.
+
 ## 한 업무를 따라가는 방법
 
 `com.idus.auth` 아래에서 모듈 역할 → 업무명 → 계층 → 세부 역할 순으로 찾는다.
