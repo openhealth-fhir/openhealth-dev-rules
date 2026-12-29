@@ -24,3 +24,8 @@
 `openhealth-grpc/proto`가 두 v1 패키지의 원본이다. `openhealth-app-api`는 직접 컴파일한다. `openhealth/openhealth-app-emr`는 독립 빌드용 사본을 유지하며 원본이 있으면 비교한다. 웹과 macOS EMR은 생성물을 저장하고 재생성 결과와 비교한다. FHIR R4 JSON, DICOM 및 Rust FFI는 별도 계약이다.
 
 계약 변경 시 `openhealth-grpc`에서 `npm test`와 `npm run check:consumers`를 실행한다. 호환성 기준 파일은 검토 없이 갱신하지 않는다. 사용자 데이터, 원본 문서, 토큰을 테스트에 사용하지 않는다.
+
+## 통합 검증
+
+웹의 기본 개발 프록시와 두 macOS 앱의 FHIR 예시는 로컬 API 8087 포트를 사용한다. FHIR는 /api/fhir, EMR은 /api/emr/v1/, 영상은 /dicom-web 경로를 유지한다. 개별 프록시를 지정할 때는 토큰 수신 권한을 확인한다.
+macOS에서는 openhealth-app-api에서 `OPENHEALTH_SWIFT_PROBES=1 ./gradlew check bootJar`를 실행한다. 임시 포트의 API와 모의 PACS를 두고 웹의 실제 생성 클라이언트, FHIRKit 두 구현, 사용자 정의 측정의 레거시 응답을 검증한다.

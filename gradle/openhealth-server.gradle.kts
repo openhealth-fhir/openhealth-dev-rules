@@ -3,7 +3,10 @@ val boundaries = mapOf(
     "openhealth-core" to emptySet(),
     "openhealth-contracts" to emptySet(),
     "openhealth-core-infrastructure-jdbc" to setOf("openhealth-core", "openhealth-contracts"),
-    "openhealth-api" to setOf("openhealth-core", "openhealth-contracts", "openhealth-core-infrastructure-jdbc"),
+    "openhealth-api-dicom" to setOf("openhealth-core"),
+    "openhealth-api-fhir" to setOf("openhealth-core"),
+    "openhealth-api-measurements" to setOf("openhealth-core"),
+    "openhealth-api" to setOf("openhealth-api-dicom", "openhealth-api-fhir", "openhealth-api-measurements", "openhealth-core", "openhealth-contracts", "openhealth-core-infrastructure-jdbc"),
 )
 
 val verifyArchitecture by tasks.registering {
@@ -27,7 +30,10 @@ val verifyArchitecture by tasks.registering {
                     check(imports.all { name -> listOf("kotlin.", "java.", "us.myong.openhealth.core.",
                         "us.myong.openhealth.domain.").any { name.startsWith(it) } }) { "Outward dependency in ${file.name}" }
                 }
-                "openhealth-api" -> {
+                "openhealth-api", "openhealth-api-dicom", "openhealth-api-fhir", "openhealth-api-measurements" -> {
+                    if (module != "openhealth-api") {
+                        check(pkg.startsWith("us.myong.openhealth.api." + module.removePrefix("openhealth-api-") + "."))
+                    }
                     check(pkg.startsWith("us.myong.openhealth.api"))
                     if (pkg.endsWith(".query")) check(imports.none { ".command." in it } &&
                         lines.none { ".append(" in it || ".change(" in it }) { "Write in ${file.name}" }

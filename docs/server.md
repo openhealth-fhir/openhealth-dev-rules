@@ -10,13 +10,17 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 | auth-api | openhealth-api | 유일한 Boot 실행 모듈, MVC, 인증, 유스케이스와 조립 |
 | auth-core | openhealth-core | 도메인 규칙과 저장소 포트. 공통 모델은 형제 openhealth-domain 사용 |
 | auth-core-infrastructure-jpa | openhealth-core-infrastructure-jdbc | 형제 openhealth-infrastructure-jdbc, EMR 암호화 이벤트 저장소와 트랜잭션 연결 |
+| 임상 HTTP | openhealth-api-fhir | R4 리소스와 트랜잭션, 레거시 요약·통계·이력·코드 조회 |
+| 사용자 정의 측정 | openhealth-api-measurements | 회원별 측정 항목 관리와 값 기록·조회 |
+| 영상 연계 | openhealth-api-dicom | DICOMweb 조회·전송, 신뢰된 PACS용 WebClient |
 | auth-adapter | 별도 SDK 보류 | 기존 웹 클라이언트가 소비자 역할을 담당 |
 | auth-batch 및 외부 시스템별 모듈 | 실제 작업 추가 시 분리 | 빈 모듈이나 미사용 인프라 의존성을 추가하지 않음 |
 | 웹과 공유하는 전송 계약 | openhealth-contracts | 원본 clinic.proto, emr.proto에서 Java 메시지와 gRPC 스텁 생성 |
 
 ## 의존 방향
 
-- api → core, core-infrastructure-jdbc, contracts
+- api → api-fhir, api-measurements, api-dicom, core, core-infrastructure-jdbc, contracts
+- api-fhir, api-measurements, api-dicom → core. 각 기능 모듈은 다른 기능 모듈이나 실행 모듈을 참조하지 않는다. FHIR 파싱과 응답 변환은 openhealth-infrastructure-fhir-api를 사용한다.
 - core-infrastructure-jdbc → core, contracts
 - core → openhealth-domain. Spring, SQL, HTTP, gRPC, 생성 메시지 의존성을 금지한다.
 - contracts에는 생성 코드만 둔다. API와 JDBC 모듈은 같은 계약 아티팩트를 쓴다.
@@ -42,6 +46,11 @@ API가 실행과 조립을 담당하고, 업무별로 application과 presentatio
 하나의 gRPC-Web HTTP 어댑터가 요청을 받아 서비스와 메서드를 명시적으로 분기한다. 각 업무는 Command와 Query를 구분한다.
 기존 메시지 자체가 요청 및 결과 DTO 역할을 수행한다. 웹 전용 타입과 단위 변환은 API에서 끝낸다.
 쓰기 전 권한을 확인하고, 요청 식별자와 작성자 및 명령이 모두 동일한 재시도에만 저장 결과를 반환한다. 외부 연계는 승인된 입력만 ClinicalFeeds로 전달한다.
+
+## 임상 HTTP 경계
+
+기능별 패키지는 api.fhir, api.measurements, api.dicom으로 구분한다. 각 presentation.http는 전송 형식과 HTTP 오류를 처리하고 application은 권한과 업무 흐름을 조합한다. 리소스 버전 및 환자 귀속, 측정 정밀도 등 불변식은 core에 둔다.
+환자 등록 권한은 생성 요청 안에서만 유효하다. 조회는 발급자가 부여한 환자 범위를 사용한다. 측정 회원과 환자의 관계도 서명된 클레임에서 확인한다. PACS는 동일한 토큰 수신 대상으로 승인한 서버만 지정하고 별도로 환자별 권한을 검사해야 한다.
 
 ## 변경 절차
 
