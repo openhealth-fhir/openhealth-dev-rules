@@ -2,6 +2,7 @@
 
 - [README](README.md)에서 변경 대상과 적용 범위를 먼저 확인한다. [모듈 구조도](docs/structure.md)에서 소스별 소유 모듈을 확인한다.
   서버는 [서버 규격](docs/server.md), 공유 모듈과 클라이언트는 [소비자 규격](docs/consumers.md)을 따른다.
+- 브랜치·병합·릴리스는 [브랜치와 릴리스](docs/branching.md)를 따른다.
 - Kotlin 운영·테스트 코드에 [1파일 1소스와 DDD 계층 규칙](docs/kotlin.md)을 적용한다.
   [Kotlin 테스트는 항상 Kotest](docs/testing.md)로 작성한다. 신규·변경 사례에 다른 테스트 프레임워크를 섞지 않는다.
 - 저장·통신을 변경하면 [트랜잭션과 외부 통신](docs/io.md)의 실패 경로를 검증한다.
